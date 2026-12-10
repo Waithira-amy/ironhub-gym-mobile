@@ -1,0 +1,13 @@
+{
+  "name": "ironhub-gym-mobile",
+  "private": true,
+  "scripts": {
+    "backend": "yarn --cwd backend start",
+    "mobile": "yarn --cwd mobile start",
+    "web": "yarn --cwd mobile web",
+    "dev": "concurrently -k -n API,WEB -c blue,magenta \"yarn backend\" \"yarn web\""
+  },
+  "devDependencies": {
+    "concurrently": "^9.1.2"
+  }
+}
