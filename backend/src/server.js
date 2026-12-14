@@ -1,6 +1,6 @@
 const express = require('express');
 const cors = require('cors');
-require('./db'); // Initializes SQLite tables & seed data
+require('./config/db');
 
 const authRoutes = require('./routes/authRoutes');
 const gymRoutes = require('./routes/gymRoutes');
