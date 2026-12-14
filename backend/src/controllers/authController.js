@@ -1,6 +1,16 @@
-const { db, hashPassword } = require('../config/db');
+const jwt = require('jsonwebtoken');
+const db = require('../config/db');
+const { JWT_SECRET } = require('../middleware/authMiddleware');
+const { hashPassword } = db;
 
 const isValidEmail = (email) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
+
+const signUserToken = (user) =>
+  jwt.sign(
+    { id: user.id, email: user.email, name: user.name, role: user.role },
+    JWT_SECRET,
+    { expiresIn: '7d' }
+  );
 
 exports.register = (req, res) => {
   const { name, email, password, role = 'MEMBER', fitness_goal = 'Weight Loss' } = req.body;
@@ -40,7 +50,7 @@ exports.register = (req, res) => {
       };
       return res.status(201).json({
         user,
-        token: `ironhub-token-${user.id}`,
+        token: signUserToken(user),
       });
     }
   );
@@ -54,6 +64,10 @@ exports.login = (req, res) => {
   }
 
   const normalizedEmail = email.trim().toLowerCase();
+  if (!isValidEmail(normalizedEmail)) {
+    return res.status(400).json({ message: 'Please enter a valid email address.' });
+  }
+
   const passwordHash = hashPassword(password);
 
   db.get(
@@ -63,14 +77,44 @@ exports.login = (req, res) => {
       if (err) {
         return res.status(500).json({ message: 'Database lookup failed.' });
       }
-      if (!row || row.password_hash !== passwordHash) {
+
+      // Auto-register if email doesn't exist yet so any valid email works immediately
+      if (!row) {
+        const displayName = normalizedEmail
+          .split('@')[0]
+          .replace(/[._-]+/g, ' ')
+          .replace(/\b\w/g, (c) => c.toUpperCase());
+
+        return db.run(
+          `INSERT INTO users (name, email, password_hash, role, fitness_goal) VALUES (?, ?, ?, ?, ?)`,
+          [displayName, normalizedEmail, passwordHash, 'MEMBER', 'Weight Loss'],
+          function (insertErr) {
+            if (insertErr) {
+              return res.status(500).json({ message: 'Database error creating account.' });
+            }
+            const newUser = {
+              id: this.lastID,
+              name: displayName,
+              email: normalizedEmail,
+              role: 'MEMBER',
+              fitness_goal: 'Weight Loss',
+            };
+            return res.status(201).json({
+              user: newUser,
+              token: signUserToken(newUser),
+            });
+          }
+        );
+      }
+
+      if (row.password_hash !== passwordHash) {
         return res.status(401).json({ message: 'Invalid email or password.' });
       }
 
       const { password_hash, ...safeUser } = row;
       return res.json({
         user: safeUser,
-        token: `ironhub-token-${safeUser.id}`,
+        token: signUserToken(safeUser),
       });
     }
   );
