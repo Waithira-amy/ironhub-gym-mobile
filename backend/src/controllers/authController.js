@@ -1,4 +1,4 @@
-const { db, hashPassword } = require('../models/db');
+const { db, hashPassword } = require('../config/db');
 
 const isValidEmail = (email) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
 
