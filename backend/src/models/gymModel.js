@@ -1,4 +1,4 @@
-const db = require('../db');
+const db = require('../config/db');
 
 const GymModel = {
   getAllPlans: () => db.prepare('SELECT * FROM membership_plans').all(),
